@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>象棋揭棋 · 联机版</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  :root{--bg:#12141c;--panel:#1c2030;--line:#3a3f55;--red:#ff6b6b;--black:#2f3a56;--wood:#c9a86a;--wooddark:#a8813f;--gold:#ffd76a;--text:#eef1f8;--muted:#93a0bf;--ok:#4cd187;--eat:#ff5b5b;--camp:#ffd76a;}
+  body{font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+  .wrap{max-width:560px;margin:0 auto;padding:12px 12px 30px;}
+  .head{display:flex;align-items:center;justify-content:space-between;padding:6px 2px 12px;}
+  .logo{font-size:20px;font-weight:800;letter-spacing:1px;}.logo span{font-size:11px;color:var(--muted);font-weight:500;margin-left:6px;}
+  .turn{font-size:13px;padding:7px 12px;border-radius:20px;background:var(--panel);border:1px solid var(--line);}
+  .turn b{color:var(--gold);} .turn .code{font-weight:800;color:var(--gold);letter-spacing:2px;}
+  .btn{padding:10px 18px;border:none;border-radius:22px;font-size:14px;font-weight:700;cursor:pointer;background:var(--panel);color:var(--text);border:1px solid var(--line);transition:transform .12s;}
+  .btn:active{transform:scale(.95);}
+  .btn.gold{background:linear-gradient(90deg,#ffd76a,#ff9f43);color:#4a3000;border:none;}
+  .btn:disabled{opacity:.4;cursor:not-allowed;}
+  .stats{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:8px;padding:10px 6px;}
+  .stat{background:var(--panel);border-radius:14px;padding:10px;text-align:center;}
+  .stat.l{border-left:4px solid var(--red);} .stat.r{border-right:4px solid var(--black);}
+  .stat .n{font-size:24px;font-weight:800;} .stat .lbl{font-size:11px;color:var(--muted);}
+  .stat.heart{background:none;font-size:20px;color:var(--gold);}
+  .board-wrap{background:linear-gradient(145deg,var(--wood),var(--wooddark));border-radius:16px;padding:10px;box-shadow:0 14px 34px rgba(0,0,0,.4);}
+  .board{display:grid;grid-template-columns:repeat(8,1fr);grid-auto-rows:1fr;gap:5px;}
+  .cell{aspect-ratio:1;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;position:relative;transition:transform .1s;background:#e8d9ae;box-shadow:inset 0 -2px 4px rgba(0,0,0,.12);}
+  .cell:active{transform:scale(.94);}
+  .cell.dark{background:linear-gradient(145deg,#8a5a2b,#6f4620);}
+  .piece{width:84%;height:84%;display:flex;align-items:center;justify-content:center;border-radius:36%;font-size:clamp(18px,5.2vw,26px);font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,.35);border:2px solid rgba(255,255,255,.25);text-shadow:0 1px 2px rgba(0,0,0,.3);}
+  .piece.red{background:radial-gradient(circle at 35% 30%,#ffe0e0,#ef5a5a);color:#fff;border-color:#ffd0d0;}
+  .piece.black{background:radial-gradient(circle at 35% 30%,#7d8bb0,#2f3a56);color:#fff;border-color:#b9c3db;}
+  .piece.dark{background:repeating-linear-gradient(45deg,#9b6b35,#9b6b35 4px,#8a5a2b 4px,#8a5a2b 8px);border-color:#c79a5e;}
+  .cell.hl-move{outline:3px solid var(--ok);outline-offset:-2px;}
+  .cell.hl-eat{background:linear-gradient(145deg,#ff9a9a,#e05555)!important;}
+  .cell.hl-camp{outline:3px dashed var(--camp);outline-offset:-2px;background:linear-gradient(145deg,#ffe9a8,#f0c25a)!important;}
+  .cell.dark.hl-flip{outline:3px solid #6fb1ff;outline-offset:-2px;}
+  .camps{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .campblk{background:var(--panel);border-radius:14px;padding:10px;}
+  .campblk .t{font-size:12px;color:var(--muted);margin-bottom:7px;} .campblk .t b{font-size:13px;}
+  .campblk.red .t b{color:var(--red);} .campblk.black .t b{color:#8fa3d8;}
+  .camp-slot{min-height:34px;display:flex;flex-wrap:wrap;gap:5px;}
+  .camp-card{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:16px;cursor:pointer;}
+  .camp-card.red{background:var(--red);color:#fff;} .camp-card.black{background:var(--black);color:#fff;border:1px solid #5a6a92;}
+  .camp-card.sel{outline:3px solid var(--gold);outline-offset:0;}
+  .empty-txt{color:var(--muted);font-size:12px;padding:8px 0;}
+  .hint{margin-top:10px;font-size:13px;color:var(--muted);min-height:20px;line-height:1.5;}
+  .hint b{color:var(--gold);}
+  .actionbar{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+  .overlay{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:60;}
+  .lobby{background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:34px 30px;max-width:90%;width:400px;text-align:center;}
+  .lobby .big{font-size:28px;font-weight:900;margin-bottom:6px;}
+  .lobby .sub{color:var(--muted);font-size:14px;margin-bottom:24px;line-height:1.6;}
+  .inp{width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--text);font-size:16px;text-align:center;letter-spacing:2px;margin-bottom:12px;outline:none;}
+  .waiting{font-size:14px;color:var(--muted);margin-top:14px;line-height:1.6;}
+  .winbox{position:fixed;inset:0;background:rgba(10,12,18,.9);display:none;align-items:center;justify-content:center;z-index:70;}
+  .winbox.show{display:flex;}
+  .winbox .inner{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:34px 46px;text-align:center;}
+  .winbox .emoji{font-size:54px;} .winbox .t{font-size:28px;font-weight:900;margin:8px 0 4px;}
+  .winbox .s{color:var(--muted);font-size:14px;margin-bottom:16px;}
+</style>
+</head>
+<body>
+
+<div class="overlay" id="lobby">
+  <div class="lobby">
+    <div class="big">♟ 象棋揭棋</div>
+    <div class="sub">联机对战 · 两人各用一台手机<br>建房一方把房间码发给好友，另一方输入加入</div>
+    <div id="lobbyBtns">
+      <button class="btn gold" style="width:100%;font-size:16px;padding:14px" onclick="createRoom()">🎮 创建房间</button>
+      <div style="margin:14px 0;color:var(--muted);font-size:12px">—— 或 ——</div>
+      <input class="inp" id="joinCode" placeholder="输入房间码（如 R1000）" maxlength="20">
+      <button class="btn" style="width:100%;padding:13px" onclick="joinRoom()">🚪 加入房间</button>
+    </div>
+    <div class="waiting" id="waitTxt" style="display:none">⏳ 已创建房间，等待对手加入…<br>请把房间码发给好友</div>
+  </div>
+</div>
+
+<div class="wrap" id="game" style="display:none">
+  <div class="head">
+    <div class="logo">♟ 联机揭棋 <span id="roleTxt"></span></div>
+    <div class="turn">房间 <b class="code" id="roomTxt">--</b></div>
+  </div>
+  <div class="hint" id="turnTxt" style="font-size:14px;color:var(--text);background:var(--panel);border:1px solid var(--line);padding:12px 14px;border-radius:14px;margin-bottom:10px;">连接中…</div>
+
+  <div class="stats">
+    <div class="stat l"><div class="n" id="redN">16</div><div class="lbl">红方 · 剩余</div></div>
+    <div class="stat heart">⚔️</div>
+    <div class="stat r"><div class="n" id="blackN">16</div><div class="lbl">黑方 · 剩余</div></div>
+  </div>
+
+  <div class="board-wrap"><div class="board" id="board"></div></div>
+
+  <div class="camps">
+    <div class="campblk red"><div class="t">🎒 <b>红方兵营</b></div><div class="camp-slot" id="campRed"></div></div>
+    <div class="campblk black"><div class="t">🎒 <b>黑方兵营</b></div><div class="camp-slot" id="campBlack"></div></div>
+  </div>
+
+  <div class="actionbar">
+    <button class="btn" onclick="refreshPage()">🔄 刷新</button>
+    <button class="btn" onclick="showRules()">📜 规则</button>
+  </div>
+  <div class="hint" id="hint">选一颗己方明子走/宝，或点暗子翻开</div>
+</div>
+
+<div class="winbox" id="winbox">
+  <div class="inner">
+    <div class="emoji" id="wEmoji">🏆</div>
+    <div class="t" id="wTxt"></div>
+    <div class="s" id="wSub"></div>
+  </div>
+</div>
+
+<script>
+const R=4,C=8;
+const SIZE={将:7,士:6,车:5,象:4,马:3,炮:2,兵:1};
+function label(p,c){if(p==='将')return c==='红'?'帅':'将';if(p==='象')return c==='红'?'相':'象';if(p==='兵')return c==='红'?'兵':'卒';return p;}
+function inb(r,c){return r>=0&&r<R&&c>=0&&c<C;}
+function canEat(a,t){if(a==='兵')return t==='兵'||t==='将';if(a==='将'&&t==='兵')return false;return SIZE[a]>=SIZE[t];}
+function calcTargets(S,r,c){const x=S.board[r][c];if(!x||!x.face)return[];const res=[];const add=(rr,cc)=>{if(!inb(rr,cc))return;const t=S.board[rr][cc];if(!t)res.push({r:rr,c:cc,kind:'move'});else if(t.face){if(t.color===x.color)res.push({r:rr,c:cc,kind:'camp'});else if(x.p!=='炮'&&canEat(x.p,t.p))res.push({r:rr,c:cc,kind:'eat'});}};
+  const p=x.p;
+  if(p==='将'||p==='士'||p==='兵')[[1,0],[-1,0],[0,1],[0,-1]].forEach(([d,e])=>add(r+d,c+e));
+  else if(p==='马')[[1,1],[1,-1],[-1,1],[-1,-1]].forEach(([d,e])=>add(r+d,c+e));
+  else if(p==='象')[[2,2],[2,-2],[-2,2],[-2,-2]].forEach(([d,e])=>add(r+d,c+e));
+  else if(p==='车')for(const[d,e]of[[1,0],[-1,0],[0,1],[0,-1]]){let R2=r+d,C2=c+e;while(inb(R2,C2)){const t=S.board[R2][C2];if(!t)res.push({r:R2,c:C2,kind:'move'});else{if(t.face){if(t.color===x.color)res.push({r:R2,c:C2,kind:'camp'});else if(canEat(x.p,t.p))res.push({r:R2,c:C2,kind:'eat'});}break;}R2+=d;C2+=e;}}
+  else if(p==='炮')for(const[d,e]of[[1,0],[-1,0],[0,1],[0,-1]]){let R2=r+d,C2=c+e,bridge=false;while(inb(R2,C2)){const t=S.board[R2][C2];if(!t){if(!bridge)res.push({r:R2,c:C2,kind:'move'});}else if(!bridge){bridge=true;}else{if(t.face){if(t.color===x.color)res.push({r:R2,c:C2,kind:'camp'});else res.push({r:R2,c:C2,kind:'eat'});}break;}R2+=d;C2+=e;}}
+  return res;}
+function countOnBoard(S,color){let n=0;for(let r=0;r<R;r++)for(let c=0;c<C;c++){const x=S.board[r][c];if(x&&x.face&&x.color===color)n++;}return n;}
+function anyDark(S){for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(S.board[r][c]&&!S.board[r][c].face)return true;return false;}
+function forcedMode(S,color){const face=countOnBoard(S,color),camp=S.camps[color].length,dark=anyDark(S);if(face===0&&camp===0)return dark?'flip':'done';if(face===0&&!dark&&camp>0)return 'deploy';return null;}
+
+/* ===== 网络（HTTP 轮询） ===== */
+let S=null,ver=0,token=null,role=null,roomId=null;
+let sel=null,targets=[],deploySel=null,deployCells=[],peerCount=0,pollTimer=null;
+async function api(path,data){ try{const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data||{})});return await r.json();}catch(e){return{ok:false,err:'网络异常'};} }
+function applyState(st,v){ S=st; ver=v; if(st.peerCount>peerCount&&peerCount>=1){flash('🎉 对手已加入，对局开始！');} else if(st.peerCount===2&&peerCount===0){flash('🎉 成功加入对局！');} peerCount=st.peerCount; refreshSelection(); render(); }
+function startPoll(){ if(pollTimer)return; pollTimer=setInterval(async()=>{ if(!roomId||!token)return; const d=await api('/api/poll?room='+encodeURIComponent(roomId)+'&token='+encodeURIComponent(token)+'&version='+ver,{}); if(d.ok&&d.state){applyState(d.state,d.version);} else if(d.ok===false){flash('⚠️ '+d.err);} },900); }
+function refreshSelection(){
+  if(sel){ const c=S&&S.board[sel.r]&&S.board[sel.r][sel.c]; if(c&&c.face&&c.color===role){ targets=calcTargets(S,sel.r,sel.c); } else { sel=null;targets=[]; } }
+  if(deploySel){ deployCells=[];for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(S&&S.board[r][c]===null)deployCells.push({r,c}); }
+}
+async function createRoom(){ showWait('🎮 正在创建房间…'); const d=await api('/api/create',{}); if(d.ok){ roomId=d.roomId;token=d.token;role=d.role;ver=d.version;S=d.state;peerCount=d.state.peerCount; showGame(); startPoll(); } else { flash('创建失败：'+d.err); showLobby(); } }
+async function joinRoom(){ const code=(document.getElementById('joinCode').value||'').trim(); if(!code){flash('请输入房间码');return;} showWait('🚪 正在加入…'); const d=await api('/api/join',{roomId:code}); if(d.ok){ roomId=d.roomId;token=d.token;role=d.role;ver=d.version;S=d.state;peerCount=d.state.peerCount; showGame(); startPoll(); } else { flash('❌ '+d.err); showLobby(); } }
+function sendOp(op){ if(!roomId){return;} api('/api/op',{roomId,token,op}).then(d=>{ if(d.ok){ applyState(d.state,d.version); } else flash('❌ '+d.err); }); }
+
+function showWait(t){ document.getElementById('lobbyBtns').style.display='none'; document.getElementById('waitTxt').style.display='block'; document.getElementById('waitTxt').textContent=t; }
+function showLobby(){ document.getElementById('lobby').style.display='flex'; document.getElementById('game').style.display='none'; document.getElementById('lobbyBtns').style.display='block'; document.getElementById('waitTxt').style.display='none'; }
+function showGame(){ document.getElementById('lobby').style.display='none'; document.getElementById('game').style.display='block'; render(); }
+function refreshPage(){ location.reload(); }
+
+/* ===== 渲染 ===== */
+function render(){
+  if(!S)return;
+  document.getElementById('roomTxt').textContent=roomId||'--';
+  const rt=document.getElementById('turnTxt');
+  if(peerCount<2){ rt.innerHTML='⏳ 等待对手加入…<br><span style=\"font-size:12px;color:var(--muted)\">把房间码 <b style=\"color:var(--gold)\">'+roomId+'</b> 发给好友，让其选择“加入房间”</span>'; }
+  else if(S.winner){ rt.textContent='🏁 本局结束 · '+S.winner+'方获胜！'; }
+  else if(S.turn===role){ rt.innerHTML='🟢 轮到你了 — 当前回合：<b style="color:'+(S.turn==='红'?'var(--red)':'#8fa3d8')+'">'+(S.turn==='红'?'红方':'黑方')+'</b>'; }
+  else if(S.turn!==role){ rt.innerHTML='当前回合：<b style="color:'+(S.turn==='红'?'var(--red)':'#8fa3d8')+'">'+(S.turn==='红'?'红方':'黑方')+'</b> — 等对手操作…'; }
+  document.getElementById('roleTxt').textContent='我是'+(role||'')+'方';
+  document.getElementById('redN').textContent=countOnBoard(S,'红')+S.camps.红.length;
+  document.getElementById('blackN').textContent=countOnBoard(S,'黑')+S.camps.黑.length;
+
+  const mineTurn=(S.turn===role)&&!S.winner&&(peerCount>=2);
+  const fm=mineTurn?forcedMode(S,role):null;
+  const hl={}; targets.forEach(t=>hl[t.r+','+t.c]=t.kind); deployCells.forEach(d=>{if(S.board[d.r][d.c]===null)hl[d.r+','+d.c]='move';});
+
+  const brd=document.getElementById('board');brd.innerHTML='';
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++){
+    const cell=document.createElement('div');cell.className='cell';
+    const x=S.board[r][c];
+    if(x){ if(!x.face){ cell.classList.add('dark'); cell.innerHTML='<div class="piece dark"></div>'; if(mineTurn)cell.classList.add('hl-flip'); }
+      else{ const col=x.color==='红'?'red':'black'; cell.innerHTML='<div class="piece '+col+'">'+label(x.p,x.color)+'</div>'; } }
+    else cell.style.background='rgba(255,255,255,.30)';
+    const key=r+','+c;
+    if(hl[key]){ if(hl[key]==='eat')cell.classList.add('hl-eat'); else if(hl[key]==='camp')cell.classList.add('hl-camp'); else cell.classList.add('hl-move'); }
+    cell.onclick=()=>cellClick(r,c); brd.appendChild(cell);
+  }
+  renderCamp('红',document.getElementById('campRed'));
+  renderCamp('黑',document.getElementById('campBlack'));
+  if(S.winner){ showWin(S.winner); }
+}
+function renderCamp(color,el){ el.innerHTML=''; const arr=S.camps[color]; if(arr.length===0){el.innerHTML='<span class="empty-txt">空</span>';return;}
+  arr.forEach((it,i)=>{ const d=document.createElement('div'); d.className='camp-card '+(color==='红'?'red':'black'); d.textContent=label(it.p,color); if(deploySel&&deploySel.idx===i&&deploySel.color===color)d.classList.add('sel'); d.onclick=()=>campClick(color,i); el.appendChild(d); }); }
+function showWin(w){ document.getElementById('wEmoji').textContent=w==='红'?'🔴':'⚫'; document.getElementById('wTxt').textContent=w+'方获胜！'; document.getElementById('wTxt').style.color=w==='红'?'var(--red)':'#8fa3d8'; document.getElementById('wSub').textContent='已将对方所有棋子（含兵营）吃光'; document.getElementById('winbox').classList.add('show'); }
+
+/* ===== 交互 ===== */
+function cellClick(r,c){
+  if(!S||peerCount<2)return; if(S.winner)return; if(S.turn!==role){flash('⏳ 还没轮到你');return;}
+  const cell=S.board[r][c]; const fm=forcedMode(S,role);
+  if(fm==='done'){flash('当前无棋可动');return;}
+  if(fm==='flip'){ if(cell&&!cell.face)sendOp({type:'flip',r,c}); else flash('🤚 当前只能翻暗子'); return; }
+  if(fm==='deploy'){ if(deploySel){ if(cell===null)sendOp({type:'deploy',idx:deploySel.idx,r,c}); else flash('只能放到空着的格'); } else flash('先从兵营选一颗子'); return; }
+  if(deploySel){ if(cell===null)sendOp({type:'deploy',idx:deploySel.idx,r,c}); else {deploySel=null;deployCells=[];render();flash('已取消出兵');} return; }
+  if(sel){ const t=targets.find(t=>t.r===r&&t.c===c); if(t){ sendOp({type:'move',from:{r:sel.r,c:sel.c},to:{r,c}}); sel=null;targets=[];return; }
+    if(cell&&cell.face&&cell.color===role){sel={r,c};targets=calcTargets(S,r,c);render();return;}
+    if(cell&&!cell.face){sendOp({type:'flip',r,c});return;}
+    sel=null;targets=[];render();flash('已取消'); return; }
+  if(cell&&cell.face&&cell.color===role){ sel={r,c};targets=calcTargets(S,r,c);render(); const m=targets.filter(t=>t.kind==='move').length,e=targets.filter(t=>t.kind==='eat').length,cp=targets.filter(t=>t.kind==='camp').length; flash('🔍 已选'+label(cell.p,role)+'：可走'+m+' · 可吃'+e+' · 可宝'+cp); return; }
+  if(cell&&!cell.face){sendOp({type:'flip',r,c});return;}
+  if(cell===null)flash('这里是空格，可从兵营出兵到这里');
+}
+function campClick(color,idx){ if(S.winner||S.turn!==role||peerCount<2)return; if(color!==role){flash('不能动对方的兵营');return;}
+  const fm=forcedMode(S,role); if(fm==='flip'){flash('🤚 当前只能翻子');return;}
+  if(S.camps[role].length===0){flash('兵营是空的');return;}
+  if(deploySel&&deploySel.idx===idx&&deploySel.color===color)deploySel=null; else deploySel={idx,color};
+  deployCells=[];for(let r=0;r<R;r++)for(let c=0;c<C;c++)if(S.board[r][c]===null)deployCells.push({r,c});
+  if(deployCells.length===0){flash('棋盘没有空格，不能出兵');deploySel=null;}
+  render(); if(deploySel)flash('🎯 已选兵营的 '+label(S.camps[role][idx].p,role)+' · 点空格放置');
+}
+function flash(msg){ document.getElementById('hint').innerHTML=msg; }
+function showRules(){ alert('4×8棋盘·32子背面铺满·翻出归真色方(混合翻)\n行动四选一:翻子/走子/宝/出兵,各算一步\n将士兵=横竖1格,马=斜1格,象=斜2格(可跳),车=直线,炮=直线+隔子吃\n大小:将>士>车>象>马>炮>兵;大/同级可互吃;兵可吃兵与敌将;将不能吃兵;炮隔子吃不限\n宝:按走法吃己方明子,实施宝的子移到被宝位,被宝子入兵营\n出兵:将兵营子放回棋盘空格\n胜负:一方[棋盘明子+兵营+未翻暗子]全空即负，含兵营'); }
+</script>
+</body>
+</html>

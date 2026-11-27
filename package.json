@@ -1,0 +1,14 @@
+{
+  "name": "xj-game",
+  "version": "1.0.0",
+  "description": "象棋揭棋 联机版",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "ISC",
+  "type": "commonjs"
+}
